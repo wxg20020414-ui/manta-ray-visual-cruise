@@ -215,6 +215,98 @@ git push
 - 每次只提交相关的修改，不要一次提交太多
 - 提交信息用中文或英文都可以，简洁明了即可
 
-## 九、许可证
+## 九、树莓派重置恢复 Checklist
+
+如果树莓派 SD 卡损坏或需要重置系统，按以下步骤恢复：
+
+### 9.1 系统安装
+
+```bash
+# 1. 烧录 Raspberry Pi OS (Bookworm) 到 SD 卡（用 Raspberry Pi Imager）
+# 2. 安装必要系统包
+sudo apt install -y python3-pip python3-opencv python3-picamera2 git network-manager
+# 3. 启用 VNC
+sudo systemctl enable vncserver-x11-serviced && sudo systemctl start vncserver-x11-serviced
+```
+
+### 9.2 网络配置
+
+```bash
+# WiFi 连接（密封舱内使用）
+sudo nmcli dev wifi connect "327" password "haohaoxuexi666"
+```
+
+### 9.3 恢复代码
+
+```bash
+git clone https://github.com/wxg20020414-ui/manta-ray-visual-cruise.git ~/manta-ray-visual-cruise
+cd ~/manta-ray-visual-cruise && pip install -r requirements.txt
+```
+
+### 9.4 HSV 阈值记录
+
+每次标定好后，将阈值记录在此，重置后直接填回 config.py：
+
+| 颜色 | H Low | H High | S Low | S High | V Low | V High |
+|------|-------|--------|-------|--------|-------|--------|
+| 红色 | 0/170 | 10/180 | 120 | 255 | 80 | 255 |
+| 绿色 | | | | | | |
+| 蓝色 | | | | | | |
+| 黄色 | | | | | | |
+
+## 十、WiFi 无线维护指南（密封舱场景）
+
+树莓派放入机器鱼密封舱后，通过 WiFi 远程维护，无需网线。
+
+### 10.1 架构
+
+```
+电脑 (Windows) --WiFi--> 树莓派 (密封舱内, Python 本地运行)
+  SSH / SCP / VNC        摄像头 -> UART -> STM32
+  无线更新代码            不依赖云端，全自主运行
+```
+
+### 10.2 WiFi 配置
+
+已在 Pi 上配好 WiFi "327"，上电自动连接。
+
+### 10.3 查找 Pi 的 IP
+
+```bash
+# 电脑扫描局域网
+nmap -sn 192.168.0.0/24   # 找设备 raspberrypi
+# 建议路由器后台给 Pi 绑定固定 IP
+```
+
+### 10.4 无线更新代码
+
+```bash
+# 传文件
+scp main.py wxg20020414@PI_IP:~/manta-ray-visual-cruise/
+# 远程运行
+ssh wxg20020414@PI_IP "cd ~/manta-ray-visual-cruise && python3 main.py"
+```
+
+创建 update_pi.bat 一键脚本（在电脑上双击使用）：
+
+```batch
+@echo off
+set PI_IP=192.168.0.50
+set DIR=F:\GitProjects\my-project\code pai\receiving-code-review
+scp "%DIR%\main.py" "%DIR%\config.py" wxg20020414@%PI_IP%:~/manta-ray-visual-cruise/
+echo OK & pause
+```
+
+### 10.5 开机自启（可选）
+
+让 Pi 上电后自动运行，无需 SSH 连接：
+
+```bash
+sudo nano /etc/rc.local
+# 在 exit 0 前添加：
+su - wxg20020414 -c "cd ~/manta-ray-visual-cruise && python3 main.py --no-display &"
+```
+
+## 十一、许可证
 
 本项目为 ICRA 2026 投稿预研项目。
